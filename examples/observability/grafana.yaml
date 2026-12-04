@@ -1,0 +1,30 @@
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    uid: example-tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: example-loki
+        spanStartTimeShift: -2s
+        spanEndTimeShift: 2s
+        tags:
+          - key: service.name
+            value: service_name
+        customQuery: true
+        query: '{$${__tags}} | trace_id="$${__trace.traceId}"'
+  - name: Loki
+    uid: example-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    jsonData:
+      derivedFields:
+        - name: Trace ID
+          matcherType: label
+          matcherRegex: ^trace_id$
+          datasourceUid: example-tempo
+          url: '$${__value.raw}'

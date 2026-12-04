@@ -1,0 +1,25 @@
+[package]
+name = "laravel-observability-example"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[workspace]
+resolver = "3"
+
+[dependencies]
+http = "1"
+illuminate-config = { path = "../../illuminate/config" }
+illuminate-container = { path = "../../illuminate/container" }
+illuminate-http = { path = "../../illuminate/http" }
+illuminate-log = { path = "../../illuminate/log" }
+illuminate-routing = { path = "../../illuminate/routing" }
+illuminate-support = { path = "../../illuminate/support" }
+opentelemetry = { version = "0.31", default-features = false, features = ["trace", "logs", "futures"] }
+opentelemetry-otlp = { version = "0.31", default-features = false, features = ["http-proto", "reqwest-blocking-client", "trace", "logs"] }
+opentelemetry_sdk = { version = "0.31", default-features = false, features = ["trace", "logs"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+
+[dev-dependencies]
+opentelemetry_sdk = { version = "0.31", default-features = false, features = ["testing"] }

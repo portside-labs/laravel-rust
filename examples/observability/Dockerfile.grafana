@@ -1,0 +1,23 @@
+ARG TARGETARCH
+
+FROM grafana/grafana-image-tags:13.4.0-47235982807-ubuntu-slim-arm64@sha256:244ac6362d2a2155c61144f0351e794b0f879660be5f3a6624a9b9d697580dcb AS grafana-arm64
+FROM grafana/grafana-image-tags:13.4.0-47235982807-ubuntu-slim-amd64@sha256:c8679d4452880bfa8f4183829d4fd7e35e7ee5950fd2b12096877a7631d8eab4 AS grafana-amd64
+
+FROM --platform=$BUILDPLATFORM alpine:3.24.2@sha256:294b683cb724975bec92580e1e685676bd4b50bda910ddb8c51d4cabeaec77e6 AS extractor
+
+FROM extractor AS plugins-arm64
+ADD --checksum=sha256:26883417697e711324e81db5685bca5c0358a55f77c1a06431adc290b6fb7f27 https://storage.googleapis.com/integration-artifacts/loki/13.2.5/main/0306a7ecb9bdd0381d705deb5b37a5db1dde5bc3/loki-13.2.5.linux_arm64.zip /tmp/loki.zip
+ADD --checksum=sha256:4da4de49fb1c2947cfb0d988413ac57a4969a97c8433a2783fcd284cdb7b2fe6 https://grafana.com/api/plugins/tempo/versions/13.5.1/download?os=linux&arch=arm64 /tmp/tempo.zip
+
+FROM extractor AS plugins-amd64
+ADD --checksum=sha256:20a2e4ddec100da033e9283871c0ae317b2ea61bc01e26a43bb07e2ee872fc01 https://storage.googleapis.com/integration-artifacts/loki/13.2.5/main/0306a7ecb9bdd0381d705deb5b37a5db1dde5bc3/loki-13.2.5.linux_amd64.zip /tmp/loki.zip
+ADD --checksum=sha256:ff756a9be1371f1afae5d19b788a96cb7284685677c549f2db4c277995178759 https://grafana.com/api/plugins/tempo/versions/13.5.1/download?os=linux&arch=amd64 /tmp/tempo.zip
+
+FROM plugins-${TARGETARCH} AS plugins
+RUN --network=none mkdir /plugins && \
+    unzip -q /tmp/loki.zip -d /plugins && \
+    unzip -q /tmp/tempo.zip -d /plugins
+
+FROM grafana-${TARGETARCH}
+ENV GF_PATHS_PLUGINS=/opt/observability-plugins
+COPY --from=plugins /plugins/ /opt/observability-plugins/

@@ -1,0 +1,49 @@
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 128
+    spike_limit_mib: 32
+  batch:
+    timeout: 200ms
+    send_batch_size: 64
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+    timeout: 2s
+    sending_queue:
+      queue_size: 16
+      num_consumers: 1
+    retry_on_failure:
+      initial_interval: 500ms
+      max_interval: 2s
+      max_elapsed_time: 5s
+  otlp_http/loki:
+    endpoint: http://loki:3100/otlp
+    timeout: 2s
+    sending_queue:
+      queue_size: 16
+      num_consumers: 1
+    retry_on_failure:
+      initial_interval: 500ms
+      max_interval: 2s
+      max_elapsed_time: 5s
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_grpc/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/loki]
