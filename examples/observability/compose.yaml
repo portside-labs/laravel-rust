@@ -1,0 +1,71 @@
+name: laravel-rust-observability
+
+x-local-limits: &local-limits
+  restart: "no"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 0.75
+  pids_limit: 128
+  logging:
+    driver: local
+    options:
+      max-size: 5m
+      max-file: "2"
+
+services:
+  collector:
+    <<: *local-limits
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    mem_limit: 192m
+    command: ["--config=/etc/observability/collector.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/observability/collector.yaml:ro
+    ports:
+      - "127.0.0.1:${LARAVEL_OBS_OTLP_PORT:-14318}:4318"
+
+  tempo:
+    <<: *local-limits
+    image: grafana/tempo:main-69ab1fa-2524-1@sha256:fb93a1d9fa8b0694123397c3e3328fbde17f3818e3400c7e16c645ead1a5cbaa
+    mem_limit: 512m
+    command: ["-config.file=/etc/observability/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/observability/tempo.yaml:ro
+    tmpfs:
+      - /var/tempo:size=128m,mode=1777
+    ports:
+      - "127.0.0.1:${LARAVEL_OBS_TEMPO_PORT:-13200}:3200"
+
+  loki:
+    <<: *local-limits
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+    mem_limit: 512m
+    command: ["-config.file=/etc/observability/loki.yaml"]
+    volumes:
+      - ./loki.yaml:/etc/observability/loki.yaml:ro
+    tmpfs:
+      - /loki:size=128m,mode=1777
+    ports:
+      - "127.0.0.1:${LARAVEL_OBS_LOKI_PORT:-13100}:3100"
+
+  grafana:
+    <<: *local-limits
+    image: laravel-rust-observability/grafana:13.4.0-47235982807
+    build:
+      context: .
+      dockerfile: Dockerfile.grafana
+    pull_policy: build
+    mem_limit: 512m
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: ${LARAVEL_OBS_GRAFANA_ROLE:-Viewer}
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana.ini:/etc/grafana/grafana.ini:ro
+      - ./grafana.yaml:/etc/grafana/provisioning/datasources/observability.yaml:ro
+    tmpfs:
+      - /var/lib/grafana:size=96m,mode=1777
+    ports:
+      - "127.0.0.1:${LARAVEL_OBS_GRAFANA_PORT:-13000}:3000"
